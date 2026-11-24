@@ -56,6 +56,13 @@ type Config struct {
 	InboundMultiplier float64 `toml:"inbound_multiplier"`
 }
 
+// DefaultPath is the config file used when no -config flag is given:
+// ~/.config/mwb/config.toml.
+func DefaultPath() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".config", "mwb", "config.toml")
+}
+
 func Load(path string) (*Config, error) {
 	var cfg Config
 	if _, err := toml.DecodeFile(path, &cfg); err != nil {

@@ -244,3 +244,11 @@ legacy_crypto = true
 		t.Error("legacy_crypto = true should select the pre-0.101 scheme")
 	}
 }
+
+func TestDefaultPath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got, want := DefaultPath(), filepath.Join(home, ".config", "mwb", "config.toml"); got != want {
+		t.Fatalf("DefaultPath() = %q, want %q", got, want)
+	}
+}

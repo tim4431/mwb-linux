@@ -119,6 +119,20 @@ Text and images use clipboard packets on the control stream. Files use the
 separate clipboard port and have their own handshake and framing. See
 [File transfer](file-transfer.md) for the full flow and safety rules.
 
+## Status file and tray
+
+`mwb` publishes its connection phase to `$XDG_RUNTIME_DIR/mwb/status.json`
+through `internal/status`: `connecting` when an attempt starts, and `connected`
+with the peer's machine name once the handshake completes. The file is replaced
+atomically, created owner-only, and removed on a clean shutdown. It is written
+only after the control listener binds, so a second instance that exits with
+"already running" never touches the running instance's file.
+
+`mwb-tray` combines that file with the `mwb.service` state it reads from the
+systemd user manager over D-Bus. It trusts the file only while the writing PID
+is alive and, while the unit runs, only when that PID is the unit's main PID.
+The tray never connects to the peer itself.
+
 ## Important invariants
 
 These rules prevent failures that are difficult to recover from or reproduce:
@@ -146,6 +160,7 @@ Tests named after these invariants live beside the relevant package code.
 | Path | Responsibility |
 | --- | --- |
 | `cmd/mwb` | CLI, startup, reconnect loop, and component wiring |
+| `cmd/mwb-tray` | Optional tray icon entry point |
 | `internal/capture` | X11 edge detection, evdev capture, and device isolation |
 | `internal/clipboard` | Text, image, and file-selection clipboard handling |
 | `internal/config` | TOML configuration |
@@ -154,6 +169,8 @@ Tests named after these invariants live beside the relevant package code.
 | `internal/network` | TCP connections, handshakes, routing, and heartbeats |
 | `internal/protocol` | Packet encoding, encryption, and protocol constants |
 | `internal/selfupdate` | Verified GitHub release updates |
+| `internal/status` | Connection status file for desktop helpers |
+| `internal/tray` | Tray view model, icons, and systemd user-unit control |
 
 ## Platform boundary
 

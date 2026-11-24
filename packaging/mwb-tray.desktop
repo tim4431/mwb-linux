@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Mouse Without Borders
+GenericName=Mouse and Keyboard Sharing
+Comment=Show the mwb connection status and start, stop or configure the client
+# `make install-tray` rewrites Exec to the installed binary's absolute path,
+# because ~/go/bin is usually not on the desktop session's PATH.
+Exec=mwb-tray
+Icon=input-mouse
+Terminal=false
+Categories=Utility;
+Keywords=mwb;mouse;keyboard;clipboard;share;powertoys;
+StartupNotify=false
+X-GNOME-Autostart-enabled=true

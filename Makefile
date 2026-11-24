@@ -1,6 +1,8 @@
-.PHONY: build install uninstall clean test fmt lint check bump
+.PHONY: build install uninstall tray install-tray uninstall-tray clean test fmt lint check bump
 
 SYSTEMD_USER_DIR := $(HOME)/.config/systemd/user
+APPLICATIONS_DIR := $(HOME)/.local/share/applications
+AUTOSTART_DIR := $(HOME)/.config/autostart
 
 build:
 	go build -o mwb ./cmd/mwb
@@ -23,8 +25,27 @@ uninstall:
 	rm -f $(HOME)/go/bin/mwb
 	systemctl --user daemon-reload
 
+tray:
+	go build -o mwb-tray ./cmd/mwb-tray
+
+# Per-user, like `make install`: the binary goes beside mwb in ~/go/bin, with an
+# app-grid entry and a login autostart entry. Exec gets an absolute path
+# because ~/go/bin is usually not on the desktop session's PATH.
+install-tray: tray
+	install -D mwb-tray $(HOME)/go/bin/mwb-tray
+	install -d $(APPLICATIONS_DIR) $(AUTOSTART_DIR)
+	sed -e '/^#/d' -e 's|^Exec=.*|Exec=$(HOME)/go/bin/mwb-tray|' packaging/mwb-tray.desktop > $(APPLICATIONS_DIR)/mwb-tray.desktop
+	install -m 644 $(APPLICATIONS_DIR)/mwb-tray.desktop $(AUTOSTART_DIR)/mwb-tray.desktop
+	@echo ""
+	@echo "Installed. The tray icon starts at your next login. To start it now,"
+	@echo "open \"Mouse Without Borders\" from the app grid."
+
+uninstall-tray:
+	pkill -x mwb-tray || true
+	rm -f $(HOME)/go/bin/mwb-tray $(APPLICATIONS_DIR)/mwb-tray.desktop $(AUTOSTART_DIR)/mwb-tray.desktop
+
 clean:
-	rm -f mwb
+	rm -f mwb mwb-tray
 
 test:
 	go test ./...

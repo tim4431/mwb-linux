@@ -49,6 +49,7 @@ No extra software needed on Windows beyond PowerToys, which bundles Mouse Withou
 - **Dual-mode connection** — Acts as both server and client for fast reconnection
 - **Zero config on Windows** — Works with existing PowerToys MWB setup
 - **Lightweight** — Single binary, ~5MB, no GUI dependencies
+- **Optional tray icon** — See the connection state and start, stop or configure mwb from the top bar ([Tray Icon](#tray-icon))
 
 ## Demo
 
@@ -209,6 +210,40 @@ mwb -bidi -edge left
 
 In PowerToys MWB, enter the security key and device name to connect.
 
+## Tray Icon
+
+`mwb-tray` is an optional status icon for the top bar. Its dot shows the
+connection state: green when connected, amber while connecting, red after an
+error, and none when mwb is stopped. Its menu offers:
+
+| Entry | Action |
+|-------|--------|
+| *Status line* | `Connected to <peer>`, `Connecting to <host>…`, `Stopped`, … |
+| Start / Stop | Start or stop `mwb.service` |
+| Restart | Restart the client, for example after editing settings |
+| Start at login | Enable or disable `mwb.service` |
+| Edit settings… | Open `config.toml` in your text editor |
+| Show log… | Follow the service log in a terminal |
+| Quit tray icon | Close the icon; mwb keeps running |
+
+Install it from a source checkout:
+
+```bash
+make install          # the client and its user service, if not done already
+make install-tray     # tray binary, app-grid entry and login autostart
+```
+
+The tray controls the `mwb.service` user unit, so run mwb as that service. It
+reads the connection state from `$XDG_RUNTIME_DIR/mwb/status.json`, which mwb
+writes as it connects and disconnects. With an older mwb that doesn't write the
+file, the tray still shows whether the service runs.
+
+GNOME shows tray icons only with the AppIndicator extension. Ubuntu enables it
+by default; on other distributions install *AppIndicator and KStatusNotifierItem
+Support*. KDE Plasma and most other desktops need nothing extra.
+
+Remove it with `make uninstall-tray`.
+
 ## How It Works
 
 MWB Linux implements the full Mouse Without Borders protocol:
@@ -367,6 +402,7 @@ control back to Ubuntu.
 
 ```text
 cmd/mwb/              CLI entry point
+cmd/mwb-tray/         Optional tray icon
 internal/
   capture/            Edge detection, evdev capture, EVIOCGRAB device isolation
   clipboard/          Bidirectional clipboard sync (text + images)
@@ -374,6 +410,8 @@ internal/
   input/              Virtual mouse/keyboard via uinput
   network/            TCP connection, encryption, packet send/receive
   protocol/           MWB packet types, serialization, AES-256-CBC
+  status/             Connection status file read by the tray
+  tray/               Tray menu, icons, and systemd user-unit control
 docs/
   README.md           Documentation index
   architecture.md     Runtime design and contributor invariants
@@ -409,6 +447,7 @@ Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for gui
 
 ```bash
 make build    # Build binary
+make tray     # Build the tray icon
 make test     # Run tests
 make lint     # Run linter
 make check    # All of the above

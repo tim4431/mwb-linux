@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `mwb-tray`, an optional tray icon that shows the connection state and starts,
+  stops, restarts and configures `mwb.service`. Install it with
+  `make install-tray`.
+- `mwb` publishes its connection state to `$XDG_RUNTIME_DIR/mwb/status.json`
+  for desktop helpers such as the tray.
+
 ## [0.6.3] - 2026-09-15
 
 ### Compatibility

@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strconv"
 	"sync/atomic"
 	"syscall"
@@ -22,6 +21,7 @@ import (
 	"github.com/lucky-verma/mwb-linux/internal/input"
 	"github.com/lucky-verma/mwb-linux/internal/network"
 	"github.com/lucky-verma/mwb-linux/internal/selfupdate"
+	"github.com/lucky-verma/mwb-linux/internal/status"
 )
 
 // version is stamped at release time via -ldflags "-X main.version=...".
@@ -89,8 +89,7 @@ func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
 
 	if *configPath == "" {
-		home, _ := os.UserHomeDir()
-		*configPath = filepath.Join(home, ".config", "mwb", "config.toml")
+		*configPath = config.DefaultPath()
 	}
 
 	cfg, err := config.Load(*configPath)
@@ -203,11 +202,23 @@ func main() {
 		}
 	}
 
+	// Publish connection state for desktop helpers such as mwb-tray. This
+	// starts only after the listener is bound, so an instance that fails with
+	// "already running" never touches the running instance's status file.
+	statusFile := status.NewWriter(status.DefaultPath(), cfg.Host)
+	defer func() { _ = statusFile.Remove() }()
+	publishStatus := func(state status.State, remote string) {
+		if err := statusFile.Set(state, remote); err != nil {
+			slog.Debug("status file not updated", "err", err)
+		}
+	}
+
 	go func() {
 		for {
 			// Race: try outbound connect AND accept inbound — first one wins
 			addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.MessagePort()))
 			slog.Info("connecting", "addr", addr)
+			publishStatus(status.StateConnecting, "")
 
 			connectStop := make(chan struct{})
 			outgoingCh := network.ConnectWithRetry(
@@ -227,6 +238,7 @@ func main() {
 			case conn = <-incomingCh:
 				slog.Info("connected (inbound)", "remote", conn.RemoteName)
 			}
+			publishStatus(status.StateConnected, conn.RemoteName)
 			close(connectStop)
 			activeMachineID.Store(conn.MachineID)
 			handler.OnBecameActive = nil
