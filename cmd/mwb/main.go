@@ -305,6 +305,8 @@ func main() {
 			if err := network.ReceiveLoop(conn, handler); err != nil {
 				slog.Error("receive loop error", "err", err)
 			}
+			// The remote can no longer send the releases for keys it pressed.
+			handler.ReleaseKeys("disconnected")
 
 			// Stop capture first — prevents in-flight SendPacket after conn.Close()
 			if cap != nil {

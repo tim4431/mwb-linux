@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Release keys still held on the virtual keyboard when the cursor leaves
+  Linux (`HideMouse`), when it arrives again, and when the connection drops.
+  The Easy Mouse key (Ctrl or Shift) or a hotkey's modifiers held while
+  switching back to Windows no longer stay pressed on Linux.
+
 ## [0.6.3] - 2026-09-15
 
 ### Compatibility

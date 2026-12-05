@@ -55,6 +55,8 @@ type Handler struct {
 	pendingCtrl     bool
 	pendingCtrlCode uint16
 	suppressCtrlUp  bool
+	// heldKeys are keys pressed on Keyboard and not yet released (see ReleaseKeys).
+	heldKeys map[uint16]struct{}
 	// inbound cursor tracking (single-goroutine receive loop, no lock needed)
 	inX, inY         int32 // current injected absolute position (0-65535)
 	lastInX, lastInY int32 // last absolute position reported by the remote
@@ -63,7 +65,8 @@ type Handler struct {
 
 // HandlePacket dispatches a packet to the appropriate handler.
 func (h *Handler) HandlePacket(pkt *protocol.Packet) {
-	if pkt.Type != protocol.Keyboard {
+	// On a switch, a deferred Ctrl is dropped instead of pressed (see ReleaseKeys).
+	if pkt.Type != protocol.Keyboard && pkt.Type != protocol.HideMouse && pkt.Type != protocol.MachineSwitched {
 		if err := h.flushPendingCtrl(); err != nil {
 			slog.Error("keyboard input error", "err", err)
 		}
@@ -79,6 +82,9 @@ func (h *Handler) HandlePacket(pkt *protocol.Packet) {
 			return
 		}
 		slog.Info("MachineSwitched: cursor switched to us", "src", pkt.Src)
+		// Keys still held now were left by a switch that sent no HideMouse
+		// (PowerToys' all-PC mode and lock hotkeys hand control back that way).
+		h.ReleaseKeys("cursor arrived")
 		now := time.Now()
 		h.ActivatedAt = &now
 		h.inSeeded = false // reseed inbound tracker so the entry move snaps, not scales
@@ -90,6 +96,7 @@ func (h *Handler) HandlePacket(pkt *protocol.Packet) {
 		}
 	case protocol.HideMouse:
 		slog.Debug("HideMouse received — cursor leaving us", "src", pkt.Src)
+		h.ReleaseKeys("cursor left")
 	case protocol.NextMachine:
 		if h.ShouldReclaim != nil && !h.ShouldReclaim(pkt.Mouse.X, pkt.Mouse.Y, pkt.Mouse.WheelDelta) {
 			slog.Debug("NextMachine ignored — requested landing point is not on our shared edge",
@@ -254,13 +261,53 @@ func (h *Handler) handleKeyboard(pkt *protocol.Packet) {
 	}
 	var err error
 	if isUp {
-		err = h.Keyboard.KeyUp(keyCode)
+		err = h.keyUp(keyCode)
 	} else {
-		err = h.Keyboard.KeyDown(keyCode)
+		err = h.keyDown(keyCode)
 	}
 	if err != nil {
 		slog.Error("keyboard input error", "err", err)
 	}
+}
+
+func (h *Handler) keyDown(code uint16) error {
+	if err := h.Keyboard.KeyDown(code); err != nil {
+		return err
+	}
+	if h.heldKeys == nil {
+		h.heldKeys = make(map[uint16]struct{})
+	}
+	h.heldKeys[code] = struct{}{}
+	return nil
+}
+
+func (h *Handler) keyUp(code uint16) error {
+	delete(h.heldKeys, code)
+	return h.Keyboard.KeyUp(code)
+}
+
+// ReleaseKeys releases every key still held on the virtual keyboard and drops
+// a deferred Ctrl press. A key released after the cursor has left this machine
+// is never sent to us, so whatever was held during the switch (the Easy Mouse
+// key set in Mouse Without Borders, a switch hotkey's modifiers, or any other
+// key) would otherwise stay pressed on Linux. PowerToys releases keys on
+// HideMouse too (InitAndCleanup.ReleaseAllKeys). reason is logged. Call it
+// only from the receive goroutine, or after the receive loop has returned.
+func (h *Handler) ReleaseKeys(reason string) {
+	h.pendingCtrl = false
+	h.suppressCtrlUp = false
+	if len(h.heldKeys) == 0 {
+		return
+	}
+	released := make([]uint16, 0, len(h.heldKeys))
+	for code := range h.heldKeys {
+		if err := h.Keyboard.KeyUp(code); err != nil {
+			slog.Error("keyboard input error", "err", err)
+		}
+		released = append(released, code)
+	}
+	clear(h.heldKeys)
+	slog.Info("released keys still held on the virtual keyboard", "reason", reason, "keycodes", released)
 }
 
 func (h *Handler) flushPendingCtrl() error {
@@ -268,7 +315,7 @@ func (h *Handler) flushPendingCtrl() error {
 		return nil
 	}
 	h.pendingCtrl = false
-	return h.Keyboard.KeyDown(h.pendingCtrlCode)
+	return h.keyDown(h.pendingCtrlCode)
 }
 
 func (h *Handler) keyCodeForPacket(kd protocol.KeyboardData) (uint16, bool) {
@@ -295,11 +342,11 @@ func (h *Handler) handlePendingCtrl(vk, flags int32, keyCode uint16, isUp bool) 
 		if isUp {
 			if h.pendingCtrl {
 				h.pendingCtrl = false
-				if err := h.Keyboard.KeyDown(keyCode); err != nil {
+				if err := h.keyDown(keyCode); err != nil {
 					slog.Error("keyboard input error", "err", err)
 					return true
 				}
-				if err := h.Keyboard.KeyUp(keyCode); err != nil {
+				if err := h.keyUp(keyCode); err != nil {
 					slog.Error("keyboard input error", "err", err)
 				}
 				return true

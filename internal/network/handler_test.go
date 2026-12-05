@@ -3,6 +3,7 @@ package network
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/lucky-verma/mwb-linux/internal/input"
@@ -344,6 +345,135 @@ func TestHandleKeyboardPendingCtrlFlushesBeforeKeyUp(t *testing.T) {
 		t.Errorf("KeyDowns = %v, want %v", mock.KeyDowns, want)
 	}
 	if want := []uint16{input.KEY_A}; !reflect.DeepEqual(mock.KeyUps, want) {
+		t.Errorf("KeyUps = %v, want %v", mock.KeyUps, want)
+	}
+}
+
+func sortedCodes(codes []uint16) []uint16 {
+	out := append([]uint16(nil), codes...)
+	slices.Sort(out)
+	return out
+}
+
+// Keys held while the cursor goes back to Windows are released there, and the
+// releases are never sent, so HideMouse must release them. The key depends on
+// the Mouse Without Borders settings, so cover each kind.
+func TestHideMouseReleasesHeldKeys(t *testing.T) {
+	tests := []struct {
+		name string
+		vks  []int32 // keys pressed (and still held) before the switch
+		want []uint16
+	}{
+		{"easy mouse ctrl", []int32{0xA2}, []uint16{input.KEY_LEFTCTRL}},
+		{"easy mouse right ctrl", []int32{0xA3}, []uint16{input.KEY_RIGHTCTRL}},
+		{"easy mouse shift", []int32{0xA0}, []uint16{input.KEY_LEFTSHIFT}},
+		{"hotkey modifiers", []int32{0xA2, 0xA4}, []uint16{input.KEY_LEFTCTRL, input.KEY_LEFTALT}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := &MockInputDevice{}
+			h := &Handler{Mouse: mock, Keyboard: mock}
+			for _, vk := range tc.vks {
+				pkt := &protocol.Packet{Type: protocol.Keyboard}
+				pkt.Keyboard.WVk = vk
+				h.HandlePacket(pkt)
+			}
+			move := &protocol.Packet{Type: protocol.Mouse}
+			move.Mouse.DwFlags = protocol.WM_MOUSEMOVE
+			h.HandlePacket(move) // moving to the edge; flushes a deferred Ctrl
+
+			h.HandlePacket(&protocol.Packet{Type: protocol.HideMouse})
+
+			if got, want := sortedCodes(mock.KeyUps), sortedCodes(tc.want); !reflect.DeepEqual(got, want) {
+				t.Errorf("KeyUps after HideMouse = %v, want %v", got, want)
+			}
+			h.HandlePacket(&protocol.Packet{Type: protocol.HideMouse})
+			if len(mock.KeyUps) != len(tc.want) {
+				t.Errorf("second HideMouse re-released keys: KeyUps = %v", mock.KeyUps)
+			}
+		})
+	}
+}
+
+// A switch without HideMouse (all-PC mode, lock hotkey) leaves keys held; they
+// are released when the cursor next arrives, before new input is injected.
+func TestMachineSwitchedReleasesStaleKeys(t *testing.T) {
+	mock := &MockInputDevice{}
+	h := &Handler{Mouse: mock, Keyboard: mock}
+	sendKey := func(vk, flags int32) {
+		pkt := &protocol.Packet{Type: protocol.Keyboard}
+		pkt.Keyboard.WVk = vk
+		pkt.Keyboard.DwFlags = flags
+		h.HandlePacket(pkt)
+	}
+
+	sendKey(0xA4, 0) // Alt left held by a switch that sent no HideMouse
+	sendKey(0xA2, 0) // deferred Ctrl, also stale
+	h.HandlePacket(&protocol.Packet{Type: protocol.MachineSwitched})
+
+	if want := []uint16{input.KEY_LEFTALT}; !reflect.DeepEqual(mock.KeyDowns, want) {
+		t.Errorf("KeyDowns = %v, want %v (stale deferred Ctrl must not be pressed)", mock.KeyDowns, want)
+	}
+	if want := []uint16{input.KEY_LEFTALT}; !reflect.DeepEqual(mock.KeyUps, want) {
+		t.Errorf("KeyUps = %v, want %v", mock.KeyUps, want)
+	}
+
+	sendKey(0xA0, 0) // input after arrival is injected normally
+	if want := []uint16{input.KEY_LEFTALT, input.KEY_LEFTSHIFT}; !reflect.DeepEqual(mock.KeyDowns, want) {
+		t.Errorf("KeyDowns after arrival = %v, want %v", mock.KeyDowns, want)
+	}
+}
+
+// With ShouldActivate rejecting the switch (bidirectional mode, wrong edge),
+// held keys are left alone.
+func TestRejectedMachineSwitchedKeepsKeys(t *testing.T) {
+	mock := &MockInputDevice{}
+	h := &Handler{Mouse: mock, Keyboard: mock, ShouldActivate: func() bool { return false }}
+
+	shift := &protocol.Packet{Type: protocol.Keyboard}
+	shift.Keyboard.WVk = 0xA0
+	h.HandlePacket(shift)
+	h.HandlePacket(&protocol.Packet{Type: protocol.MachineSwitched})
+
+	if len(mock.KeyUps) != 0 {
+		t.Errorf("rejected MachineSwitched released keys: KeyUps = %v", mock.KeyUps)
+	}
+}
+
+func TestHideMouseDropsPendingCtrl(t *testing.T) {
+	mock := &MockInputDevice{}
+	h := &Handler{Mouse: mock, Keyboard: mock}
+
+	ctrl := &protocol.Packet{Type: protocol.Keyboard}
+	ctrl.Keyboard.WVk = 0xA2
+	h.HandlePacket(ctrl)
+	h.HandlePacket(&protocol.Packet{Type: protocol.HideMouse})
+	move := &protocol.Packet{Type: protocol.Mouse}
+	move.Mouse.DwFlags = protocol.WM_MOUSEMOVE
+	h.HandlePacket(move)
+
+	if len(mock.KeyDowns) != 0 || len(mock.KeyUps) != 0 {
+		t.Errorf("pending Ctrl leaked: KeyDowns = %v, KeyUps = %v", mock.KeyDowns, mock.KeyUps)
+	}
+}
+
+func TestReleaseKeysSkipsReleasedKeys(t *testing.T) {
+	mock := &MockInputDevice{}
+	h := &Handler{Mouse: mock, Keyboard: mock}
+	sendKey := func(vk, flags int32) {
+		pkt := &protocol.Packet{Type: protocol.Keyboard}
+		pkt.Keyboard.WVk = vk
+		pkt.Keyboard.DwFlags = flags
+		h.HandlePacket(pkt)
+	}
+
+	sendKey(0xA2, 0)
+	sendKey(0x41, 0)
+	sendKey(0x41, protocol.LLKHF_UP)
+	sendKey(0xA2, protocol.LLKHF_UP)
+	h.ReleaseKeys("test")
+
+	if want := []uint16{input.KEY_A, input.KEY_LEFTCTRL}; !reflect.DeepEqual(mock.KeyUps, want) {
 		t.Errorf("KeyUps = %v, want %v", mock.KeyUps, want)
 	}
 }
