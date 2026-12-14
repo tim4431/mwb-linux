@@ -68,6 +68,11 @@ includes Linux ARM64 (aarch64) and AMD64 (x86-64) builds. Choose the `.deb` or
 `.tar.gz` for both `mwb` and `mwb-tray`, or download either binary separately.
 Each release includes SHA-256 hashes in `checksums.txt`.
 
+| Linux architecture | Client and tray | Client only | Tray only |
+|---|---|---|---|
+| ARM64 | [Tarball](https://github.com/tim4431/mwb-linux/releases/latest/download/mwb-linux-arm64.tar.gz) | [mwb](https://github.com/tim4431/mwb-linux/releases/latest/download/mwb-linux-arm64) | [mwb-tray](https://github.com/tim4431/mwb-linux/releases/latest/download/mwb-tray-linux-arm64) |
+| AMD64 | [Tarball](https://github.com/tim4431/mwb-linux/releases/latest/download/mwb-linux-amd64.tar.gz) | [mwb](https://github.com/tim4431/mwb-linux/releases/latest/download/mwb-linux-amd64) | [mwb-tray](https://github.com/tim4431/mwb-linux/releases/latest/download/mwb-tray-linux-amd64) |
+
 **PowerToys compatibility:** v0.6.3 defaults to PowerToys 0.101 or newer.
 If Windows runs PowerToys 0.100.2 or older, add `legacy_crypto = true` to
 `~/.config/mwb/config.toml` before upgrading. Keep your existing security key.

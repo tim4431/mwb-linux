@@ -6,7 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-13
+
 ### Added
+- Linux ARM64 and AMD64 releases from the tim4431 fork, with both the client
+  and tray in the Debian package and tarball. The installer and `mwb update`
+  now fetch the client from this fork.
 - `mwb-tray`, an optional tray icon that shows the connection state and starts,
   stops, restarts and configures `mwb.service`. Install it with
   `make install-tray`.
@@ -426,7 +431,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `scripts/install.sh` one-command installer.
 - GitHub Actions CI/CD: automated test, lint, and `.deb` release pipeline.
 
-[Unreleased]: https://github.com/lucky-verma/mwb-linux/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/tim4431/mwb-linux/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/tim4431/mwb-linux/releases/tag/v0.7.1
 [0.6.3]: https://github.com/lucky-verma/mwb-linux/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/lucky-verma/mwb-linux/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/lucky-verma/mwb-linux/compare/v0.6.0...v0.6.1
