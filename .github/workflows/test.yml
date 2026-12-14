@@ -13,7 +13,10 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
 
@@ -27,11 +30,13 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # Releases build linux/arm64, but nothing else does, so an arch-specific
-      # break surfaces only after tagging. The evdev grab path uses raw
-      # syscall numbers, which is exactly the shape that breaks per-arch.
-      - name: Cross compile
-        run: GOOS=linux GOARCH=arm64 go build ./...
+      - name: Smoke test both static binaries
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/" ./cmd/mwb ./cmd/mwb-tray
+          "$RUNNER_TEMP/mwb" version
+          "$RUNNER_TEMP/mwb-tray" -h
 
   lint:
     runs-on: ubuntu-latest
