@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-REPO="lucky-verma/mwb-linux"
+REPO="tim4431/mwb-linux"
 VERSION="${MWB_VERSION:-latest}"
 INSTALL_DIR="/usr/local/bin"
 BINARY_NAME="mwb"

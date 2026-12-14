@@ -24,8 +24,8 @@ import (
 	"time"
 )
 
-// Repo is the upstream project queried for releases.
-const Repo = "lucky-verma/mwb-linux"
+// Repo is the fork that publishes these builds.
+const Repo = "tim4431/mwb-linux"
 
 // maxAssetSize caps how much will be read from a download. The binary is a few
 // megabytes; anything wildly larger means something is wrong and should not be

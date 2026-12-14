@@ -6,7 +6,7 @@ Thank you for your interest in contributing! Here's how to get started.
 
 ```bash
 # Clone the repo
-git clone https://github.com/lucky-verma/mwb-linux.git
+git clone https://github.com/tim4431/mwb-linux.git
 cd mwb-linux
 
 # Install Go 1.25+ (see go.mod for the exact version)
@@ -27,6 +27,13 @@ make lint
 # Run all checks before committing
 make check
 ```
+
+## Releases
+
+Pushing to `main` on `tim4431/mwb-linux` runs the checks and publishes the
+tested commit as `v0.7.<workflow run number>`. Superseded and already tagged
+commits are skipped. You can also run **Release** from GitHub Actions on
+`main`. GoReleaser builds the client and tray for Linux ARM64 and AMD64.
 
 ## Submitting Changes
 

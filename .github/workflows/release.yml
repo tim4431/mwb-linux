@@ -2,17 +2,25 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  checks:
+    uses: ./.github/workflows/test.yml
+
   release:
+    if: github.repository == 'tim4431/mwb-linux' && github.ref == 'refs/heads/main'
+    needs: checks
+    permissions:
+      contents: write
+    concurrency: publish-release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,10 +31,24 @@ jobs:
         with:
           go-version: stable
 
+      - name: Tag the tested commit locally
+        id: tag
+        run: |
+          # An older run can finish checks after a newer push. Never promote it.
+          git fetch origin main
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]] ||
+             [[ -n "$(git tag --points-at HEAD --list 'v*')" ]]; then
+            echo "Skipping a superseded or already tagged commit."
+            exit 0
+          fi
+          git tag "v0.7.$GITHUB_RUN_NUMBER"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
       - uses: goreleaser/goreleaser-action@v7
+        if: steps.tag.outputs.publish == 'true'
         with:
           distribution: goreleaser
-          version: latest
+          version: v2.20.6
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

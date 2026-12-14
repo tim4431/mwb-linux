@@ -63,23 +63,29 @@ No extra software needed on Windows beyond PowerToys, which bundles Mouse Withou
 
 ## Installation
 
+The [latest tim4431 release](https://github.com/tim4431/mwb-linux/releases/latest)
+includes Linux ARM64 (aarch64) and AMD64 (x86-64) builds. Choose the `.deb` or
+`.tar.gz` for both `mwb` and `mwb-tray`, or download either binary separately.
+Each release includes SHA-256 hashes in `checksums.txt`.
+
 **PowerToys compatibility:** v0.6.3 defaults to PowerToys 0.101 or newer.
 If Windows runs PowerToys 0.100.2 or older, add `legacy_crypto = true` to
 `~/.config/mwb/config.toml` before upgrading. Keep your existing security key.
 
-### One-Line Install (Ubuntu/Debian)
+### One-Line Install (Ubuntu/Debian, client only)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lucky-verma/mwb-linux/main/scripts/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/tim4431/mwb-linux/main/scripts/install.sh | sudo bash
 ```
 
 ### From .deb Package
 
-Download the versioned `.deb` for your architecture from
-[Releases](https://github.com/lucky-verma/mwb-linux/releases), then install it:
+Download the `.deb` matching `dpkg --print-architecture` from
+[Releases](https://github.com/tim4431/mwb-linux/releases/latest). In the
+download directory, run
 
 ```bash
-sudo dpkg -i mwb-linux_*_amd64.deb
+sudo apt install ./mwb-linux_*_"$(dpkg --print-architecture)".deb
 
 # Add yourself to the input group
 sudo usermod -aG input $USER
@@ -88,10 +94,10 @@ sudo usermod -aG input $USER
 ### From Binary
 
 ```bash
-# Download binary
-wget https://github.com/lucky-verma/mwb-linux/releases/latest/download/mwb-linux-amd64
-chmod +x mwb-linux-amd64
-sudo mv mwb-linux-amd64 /usr/local/bin/mwb
+# Set arch=amd64 for x86-64
+arch=arm64
+wget "https://github.com/tim4431/mwb-linux/releases/latest/download/mwb-linux-$arch"
+sudo install -m 755 "mwb-linux-$arch" /usr/local/bin/mwb
 
 # Install dependencies
 sudo apt install xdotool xclip
@@ -103,21 +109,10 @@ sudo udevadm control --reload-rules
 sudo usermod -aG input $USER
 ```
 
-### With Go
-
-```bash
-go install github.com/lucky-verma/mwb-linux/cmd/mwb@latest
-```
-
-Puts `mwb` in `$(go env GOPATH)/bin`. You still need the system dependencies and
-permissions from [From Binary](#from-binary): `xdotool`/`xclip`, the `uinput`
-module, the udev rule, and membership of the `input` group. This build reports
-`dev` for `mwb version`, since the release ldflags are not applied.
-
 ### From Source
 
 ```bash
-git clone https://github.com/lucky-verma/mwb-linux.git
+git clone https://github.com/tim4431/mwb-linux.git
 cd mwb-linux
 make build
 make install        # no sudo — installs a per-user service
@@ -152,7 +147,8 @@ mwb update           # download, verify and install
 mwb update --restart # install and restart an active user service
 ```
 
-`mwb update` fetches the release artifact for your architecture, verifies it
+`mwb update` updates only the client. It fetches the release artifact for your
+architecture from `tim4431/mwb-linux`, verifies it
 against the SHA-256 published in that release's `checksums.txt`, and replaces
 the binary atomically — an interrupted update leaves either the old binary or
 the new one, never a broken one. It refuses to install anything whose checksum
@@ -226,7 +222,11 @@ error, and none when mwb is stopped. Its menu offers:
 | Show log… | Follow the service log in a terminal |
 | Quit tray icon | Close the icon; mwb keeps running |
 
-Install it from a source checkout:
+The `.deb` includes the tray app. Launch **Mouse Without Borders** from the
+applications menu or run `mwb-tray`. If you use the `.tar.gz`, extract it and
+run `./mwb-tray` alongside the installed `mwb.service`.
+
+To install from a source checkout, run
 
 ```bash
 make install          # the client and its user service, if not done already
@@ -242,7 +242,7 @@ GNOME shows tray icons only with the AppIndicator extension. Ubuntu enables it
 by default; on other distributions install *AppIndicator and KStatusNotifierItem
 Support*. KDE Plasma and most other desktops need nothing extra.
 
-Remove it with `make uninstall-tray`.
+Remove a source installation of the tray with `make uninstall-tray`.
 
 ## How It Works
 

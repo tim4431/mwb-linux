@@ -7,7 +7,8 @@ before:
     - go mod tidy
 
 builds:
-  - id: mwb
+  - &client
+    id: mwb
     main: ./cmd/mwb
     binary: mwb
     env:
@@ -21,6 +22,12 @@ builds:
       - -trimpath
     ldflags:
       - -s -w -X main.version={{.Version}}
+  - <<: *client
+    id: mwb-tray
+    main: ./cmd/mwb-tray
+    binary: mwb-tray
+    ldflags:
+      - -s -w
 
 archives:
   - id: mwb
@@ -29,16 +36,25 @@ archives:
     name_template: "mwb-linux-{{ .Arch }}"
     formats:
       - binary
+  - id: mwb-tray
+    ids: [mwb-tray]
+    name_template: "mwb-tray-linux-{{ .Arch }}"
+    formats: [binary]
+  - id: bundle
+    ids: [mwb, mwb-tray]
+    name_template: "mwb-linux-{{ .Arch }}"
+    formats: [tar.gz]
+    files: [LICENSE, README.md]
 
 nfpms:
   - id: mwb-deb
     ids:
       - mwb
+      - mwb-tray
     package_name: mwb-linux
     file_name_template: "mwb-linux_{{ .Version }}_{{ .Arch }}"
-    vendor: Lucky Verma
-    homepage: https://github.com/lucky-verma/mwb-linux
-    maintainer: Lucky Verma <lucky-verma@users.noreply.github.com>
+    homepage: https://github.com/tim4431/mwb-linux
+    maintainer: tim4431 <58907995+tim4431@users.noreply.github.com>
     description: |-
       Mouse Without Borders for Linux.
       Share keyboard, mouse, and clipboard seamlessly between Linux and
@@ -54,6 +70,8 @@ nfpms:
       - xclip
       - x11-xserver-utils
     contents:
+      - src: ./packaging/mwb-tray.desktop
+        dst: /usr/share/applications/mwb-tray.desktop
       - src: ./packaging/mwb.service
         dst: /usr/lib/systemd/user/mwb.service
       - src: ./packaging/99-mwb.rules
@@ -72,8 +90,14 @@ checksum:
 
 release:
   github:
-    owner: lucky-verma
+    owner: tim4431
     name: mwb-linux
+  target_commitish: "{{ .FullCommit }}"
+  header: |
+    Linux builds for ARM64 and AMD64 from the tim4431 fork.
+    The `.deb` and `.tar.gz` each contain both `mwb` and the optional `mwb-tray`.
+    For Ubuntu or Debian, install the package with `sudo apt install ./mwb-linux_{{ .Version }}_$(dpkg --print-architecture).deb`.
+    See the [installation guide](https://github.com/tim4431/mwb-linux/blob/{{ .Tag }}/README.md#installation) for setup and permissions.
   draft: false
   prerelease: auto
 
